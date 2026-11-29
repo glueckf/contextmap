@@ -13,7 +13,8 @@ import { buildOverview } from './overview.js';
 import { resolveRepo } from './resolve.js';
 import { SCOPES, DOCS_CHECKED } from './claude-code.js';
 import { HttpError } from './errors.js';
-import { assertRead } from './guard.js';
+import { assertRead, canWrite } from './guard.js';
+import { targetPath } from './edit/plan.js';
 import { openInEditor } from './open-editor.js';
 import { readText, displayPath } from './fsx.js';
 
@@ -229,8 +230,25 @@ function baseRoutes(state) {
         assertRead(model, file);
         const content = await readText(file);
         const info = model.files[path.resolve(file)] ?? {};
-        return { path: file, display: displayPath(file, model.home), exists: content !== null, content: content ?? '', scope: info.scope ?? null, kind: info.kind ?? null };
+        const editable = canWrite(model, file);
+        let readOnlyReason = null;
+        if (!editable) readOnlyReason = info.readOnly ?? (info.scope === 'managed' ? 'Managed by your organisation.' : info.scope === 'parent' ? 'This file is in a folder above your repos. contextmap only writes inside ~/.claude and the repos.' : 'contextmap does not edit this file.');
+        return { path: file, display: displayPath(file, model.home), exists: content !== null, content: content ?? '', scope: info.scope ?? null, kind: info.kind ?? null, editable, readOnlyReason };
       },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/target$/,
+      handler: async ({ query }) => {
+        const model = await state.get();
+        const file = targetPath(model, { kind: query.get('kind'), scope: query.get('scope'), repoId: query.get('repoId') });
+        return { path: file, display: displayPath(file, model.home) };
+      },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/repos$/,
+      handler: async () => (await state.get()).repos.map((r) => ({ id: r.id, name: r.name, display: r.display })),
     },
     {
       method: 'POST',

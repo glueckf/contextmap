@@ -2,7 +2,8 @@
 
 import { html, render, useState, useEffect } from '/vendor/preact-htm.js';
 import { api } from './api.js';
-import { Toaster } from './ui.js';
+import { Toaster, onConfigChanged } from './ui.js';
+import { undoLast } from './editor.js';
 import { OverviewPage } from './overview.js';
 import { RepoPage } from './repo.js';
 import { WarningsPage, useWarningCount } from './warnings.js';
@@ -35,6 +36,22 @@ function ThemeToggle() {
   return html`<button class="ghost small" onClick=${flip} title="Switch between system, light and dark">${label[theme]}</button>`;
 }
 
+/** Shows the newest saved change and undoes it on click. */
+function UndoButton() {
+  const [last, setLast] = useState(null);
+  const load = () =>
+    api
+      .get('/api/history')
+      .then((h) => setLast(h.entries.find((e) => !e.undone) ?? null))
+      .catch(() => {});
+  useEffect(() => {
+    load();
+    return onConfigChanged(load);
+  }, []);
+  if (!last) return null;
+  return html`<button class="small" title=${`Undo the last change contextmap saved: ${last.summary} (${last.files.map((f) => f.path).join(', ')})`} onClick=${undoLast}>↶ Undo: ${last.summary.length > 36 ? last.summary.slice(0, 34) + '…' : last.summary}</button>`;
+}
+
 function App() {
   const [route, setRoute] = useState(parseHash());
   const [meta, setMeta] = useState(null);
@@ -58,6 +75,7 @@ function App() {
       </nav>
       <div class="spacer"></div>
       ${meta && html`<span class="root-label" title=${meta.root}>Scanning ${meta.rootDisplay}</span>`}
+      <${UndoButton} />
       <${ThemeToggle} />
     </header>
     <div class="main">

@@ -42,7 +42,7 @@ export function canWrite(model, file) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) return false;
   const resolved = path.resolve(file);
   const known = model.files[resolved];
-  if (known && (known.scope === 'managed' || known.kind === 'claude-json' || known.scope === 'parent' || known.scope === 'plugin')) return false;
+  if (known && (known.scope === 'managed' || known.kind === 'claude-json' || known.scope === 'parent' || known.scope === 'plugin' || known.readOnly)) return false;
   if (path.basename(resolved) === '.claude.json') return false;
   // Never write into .git or into contextmap's own backup folder.
   if (resolved.split(path.sep).includes('.git')) return false;

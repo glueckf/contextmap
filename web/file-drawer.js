@@ -4,8 +4,9 @@ import { html, useState } from '/vendor/preact-htm.js';
 import { api } from './api.js';
 import { useAsync, Scope, openFile } from './ui.js';
 import { renderMarkdown } from './markdown.js';
+import { openEditor } from './editor.js';
 
-export function FileDrawer({ path, onClose }) {
+export function FileDrawer({ path, onClose, ctx }) {
   const { data, error } = useAsync(() => api.get(`/api/file?path=${encodeURIComponent(path)}`), [path]);
   const [tab, setTab] = useState('preview');
   const isMd = path.endsWith('.md');
@@ -18,6 +19,8 @@ export function FileDrawer({ path, onClose }) {
         </div>
         ${data?.scope && html`<${Scope} scope=${data.scope} />`}
         <div class="spacer"></div>
+        ${data?.editable && ctx && html`<button class="small primary" onClick=${() => { onClose(); openEditor(ctx, path); }}>${data.exists ? 'Edit here' : 'Create'}</button>`}
+        ${data && !data.editable && html`<span class="faint" style="font-size:12px" title=${data.readOnlyReason}>Read-only</span>`}
         <button class="small" onClick=${() => openFile(path)}>Open in editor</button>
         <button class="small ghost" onClick=${onClose} aria-label="Close">✕</button>
       </div>

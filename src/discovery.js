@@ -260,7 +260,10 @@ async function readSkills(ctx, dir, scope, extra = {}) {
         continue;
       }
       const fm = parseFrontmatter(text);
-      registerFile(ctx, file, { scope, kind: 'skill', exists: true, hash: sha(text), editable: scope === 'user' || scope === 'project' });
+      // Skills synced from claude.ai live in skills/synced/. The sync
+      // overwrites them, so editing them here would be pointless.
+      const synced = path.relative(dir, file).split(path.sep)[0] === 'synced';
+      registerFile(ctx, file, { scope, kind: 'skill', exists: true, hash: sha(text), editable: (scope === 'user' || scope === 'project') && !synced, readOnly: synced ? 'Synced from your claude.ai account. Change it there.' : undefined });
       const name = String(fm.data.name ?? e.name);
       const description = [fm.data.description, fm.data.when_to_use].filter(Boolean).map(String).join(' ');
       out.push({
@@ -276,6 +279,7 @@ async function readSkills(ctx, dir, scope, extra = {}) {
         userInvocable: fm.data['user-invocable'] !== false,
         bodyTokens: estimateTokens(fm.body),
         nested: level > 1,
+        readOnly: synced ? 'Synced from your claude.ai account. Change it there.' : null,
         ...extra,
       });
     }

@@ -341,5 +341,44 @@ export const SETTING_HELP = {
   forceLoginMethod: 'Restrict which login method can be used.',
 };
 
+/**
+ * Top-level settings keys listed in the Settings reference. The JSON editor
+ * warns about keys not in this list, but never blocks them, since Claude
+ * Code adds settings often.
+ */
+export const KNOWN_SETTINGS = new Set(
+  `advisorModel agent agentPushNotifEnabled allowedHttpHookUrls allowedMcpServers alwaysThinkingEnabled
+  apiKeyHelper askUserQuestionTimeout appendPlugins attribution autoCompactEnabled autoCompactWindow
+  autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension autoMemoryDirectory autoMemoryEnabled
+  autoMode autoScrollEnabled autoUpdatesChannel availableModels awaySummaryEnabled awsAuthRefresh
+  awsCredentialExport axScreenReader bashEditDiffEnabled bashOutputMaxChars blockedMarketplaces
+  claudeInChromeDefaultEnabled claudeMd claudeMdExcludes cleanupPeriodDays companyAnnouncements
+  copyFullResponse copyOnSelect crossSessionInbound defaultShell defaultToAgentsView deniedMcpServers
+  deniedModels desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableAllHooks
+  disableArtifact disableAutoMode disableBundledSkills disableClaudeAiConnectors disableCommandPluginSources
+  disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills disabledMcpjsonServers
+  disableMobileSimulatorTools disableRemoteControl disableSideloadFlags disableSkillShellExecution
+  disableWorkflows editorMode effortLevel emojiCompletionEnabled enableAllProjectMcpServers enableArtifact
+  enabledMcpjsonServers enabledPlugins enableWorkflows enforceAnthropicSignIn enforceAvailableModels env
+  externalEditorContext extraKnownMarketplaces fallbackModel fastMode fastModePerSessionOptIn feedbackDrafts
+  feedbackSurveyRate fileCheckpointingEnabled fileSuggestion forceLoginGatewayUrl forceLoginMethod
+  forceLoginOrgUUID forceRemoteSettingsRefresh gatewayInternalNetworks gcpAuthRefresh hooks
+  httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy includeGitInstructions inputNeededNotifEnabled
+  isolatePeerMachines keybindingFlavor language leftArrowOpensAgents managedMcpServers managedSourcesBehavior
+  maxEffortLevel maxProseWidth minimumVersion model modelOverrides modelPicker modelPricing modelSettings
+  otelHeadersHelper outputStyle parentSettingsBehavior permissionExplainerEnabled permissions plansDirectory
+  pluginConfigs pluginSuggestionMarketplaces policyHelper preferredNotifChannel prefersReducedMotion
+  prependPlugins processWrapper promptCacheTtl promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate
+  remoteControlAtStartup requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands
+  sandbox skillListingBudgetFraction skillListingMaxDescChars skillOverrides skipAutoPermissionPrompt
+  skipDangerousModePermissionPrompt skipWebFetchPreflight spellcheck spinnerTipsEnabled spinnerTipsOverride
+  spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands statusLine strictKnownMarketplaces
+  strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag syncClaudeAiPlugins
+  syncClaudeAiSkills syntaxHighlightingDisabled taskOutputMaxChars teammateDefaultModel teammateMode
+  terminalProgressBarEnabled terminalTitleFromRename theme timeFormat timeZone tui ultracode
+  useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
+  workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`.split(/\s+/).filter(Boolean),
+);
+
 /** Env var names that probably hold a secret. Values are hidden by default. */
 export const SECRET_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|PRIVATE)/i;

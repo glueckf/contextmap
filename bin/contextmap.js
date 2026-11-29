@@ -61,7 +61,18 @@ async function main() {
     process.stdout.write(HELP);
     return;
   }
-  const app = createServer({ root: opts.root, depth: opts.depth, all: opts.all, routes: [editRoutes] });
+  // For trying contextmap on a copy of a setup without touching your own:
+  // CONTEXTMAP_HOME replaces the home folder, CONTEXTMAP_MANAGED_DIR the
+  // managed settings folder ("none" switches managed settings off).
+  const managed = process.env.CONTEXTMAP_MANAGED_DIR;
+  const app = createServer({
+    root: opts.root,
+    depth: opts.depth,
+    all: opts.all,
+    home: process.env.CONTEXTMAP_HOME || undefined,
+    managedDir: managed === 'none' ? null : managed || undefined,
+    routes: [editRoutes],
+  });
   const started = Date.now();
   const model = await app.state.get(true);
   const { url } = await app.listen(opts.port);
