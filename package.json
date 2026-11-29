@@ -1,0 +1,39 @@
+{
+  "name": "contextmap",
+  "version": "0.1.0",
+  "description": "See and edit everything Claude Code loads, per repo. A local web page for Claude Code configuration.",
+  "type": "module",
+  "bin": {
+    "contextmap": "bin/contextmap.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/contextmap.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "claude-code",
+    "claude",
+    "configuration",
+    "claude-md",
+    "settings",
+    "graph"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.8",
+    "diff": "^9.0.0",
+    "htm": "^3.1.1",
+    "marked": "^14.1.4",
+    "yaml": "^2.9.1"
+  }
+}

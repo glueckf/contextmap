@@ -1,0 +1,14 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(*)"
+    ],
+    "deny": []
+  }
+}

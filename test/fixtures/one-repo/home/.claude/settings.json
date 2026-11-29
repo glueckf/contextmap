@@ -1,0 +1,7 @@
+{
+  "model": "opus",
+  "env": {
+    "API_TOKEN": "secret-value",
+    "LOG_LEVEL": "info"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "db": {
+      "command": "db-mcp",
+      "env": {
+        "DB_PASSWORD": "hunter2"
+      }
+    },
+    "browser": {
+      "type": "http",
+      "url": "http://localhost:9000/mcp"
+    }
+  }
+}

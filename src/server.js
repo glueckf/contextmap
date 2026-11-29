@@ -1,0 +1,234 @@
+// The local web server. It listens on 127.0.0.1 only and every API call
+// needs a random token, so other websites open in the browser can't read or
+// change your configuration.
+
+import http from 'node:http';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import fsp from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { discover } from './discovery.js';
+import { buildOverview } from './overview.js';
+import { resolveRepo } from './resolve.js';
+import { SCOPES, DOCS_CHECKED } from './claude-code.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const WEB_DIR = path.join(here, '..', 'web');
+const require = createRequire(import.meta.url);
+
+/** Browser libraries we serve straight from node_modules. Nothing else from there is reachable. */
+const VENDOR = {
+  // htm's package exports have no "require" entry for this file, so resolve it the ESM way.
+  'preact-htm.js': () => fileURLToPath(import.meta.resolve('htm/preact/standalone')),
+  'dagre.js': () => path.join(path.dirname(require.resolve('@dagrejs/dagre/package.json')), 'dist', 'dagre.min.js'),
+  'marked.js': () => path.join(path.dirname(require.resolve('marked/package.json')), 'lib', 'marked.esm.js'),
+};
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Cache-Control': 'no-store',
+};
+
+export class HttpError extends Error {
+  constructor(status, message, extra) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+/**
+ * Holds the current model. We rescan when asked, after every write, and when
+ * the model is older than a few seconds, so edits made outside the page
+ * show up without restarting.
+ */
+export class State {
+  constructor(options) {
+    this.options = options;
+    this.model = null;
+    this.scannedAt = 0;
+    this.maxAgeMs = options.maxAgeMs ?? 3000;
+  }
+
+  async get(force = false) {
+    if (force || !this.model || Date.now() - this.scannedAt > this.maxAgeMs) {
+      this.model = await discover(this.options);
+      this.scannedAt = Date.now();
+    }
+    return this.model;
+  }
+
+  invalidate() {
+    this.model = null;
+  }
+
+  async repo(id) {
+    const model = await this.get();
+    const repo = model.repos.find((r) => r.id === id);
+    if (!repo) throw new HttpError(404, 'No repo with that id. It may have been removed. Try reloading.');
+    return { model, repo };
+  }
+}
+
+function send(res, status, body, headers = {}) {
+  const isBuf = Buffer.isBuffer(body) || typeof body === 'string';
+  res.writeHead(status, {
+    ...SECURITY_HEADERS,
+    'Content-Type': isBuf ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
+    ...headers,
+  });
+  res.end(isBuf ? body : JSON.stringify(body));
+}
+
+async function readBody(req, limit = 5 * 1024 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new HttpError(413, 'Request too large');
+    chunks.push(chunk);
+  }
+  const text = Buffer.concat(chunks).toString('utf8');
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'Request body is not valid JSON');
+  }
+}
+
+function tokenOk(given, token) {
+  if (typeof given !== 'string' || given.length !== token.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+}
+
+/**
+ * Create the server. Routes are added by the caller through `routes`, so
+ * editing endpoints can live in their own module.
+ *
+ * Returns { server, token, state, listen(port) }.
+ */
+export function createServer(options = {}) {
+  const token = options.token ?? crypto.randomBytes(24).toString('base64url');
+  const state = options.state ?? new State(options);
+  const routes = [...baseRoutes(state), ...(options.routes ?? []).flatMap((make) => make(state))];
+  let port = null;
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      // DNS rebinding guard: only accept requests addressed to our loopback name.
+      const host = req.headers.host ?? '';
+      if (port !== null && host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) throw new HttpError(403, 'Bad host');
+
+      const url = new URL(req.url, `http://${host || '127.0.0.1'}`);
+      const p = url.pathname;
+
+      if (p === '/' || p === '/index.html') {
+        if (!tokenOk(url.searchParams.get('token') ?? '', token)) {
+          return send(res, 403, 'contextmap: open the link printed in your terminal. It contains the access token.');
+        }
+        const html = await fsp.readFile(path.join(WEB_DIR, 'index.html'));
+        return send(res, 200, html, { 'Content-Type': TYPES['.html'] });
+      }
+      if (p.startsWith('/vendor/')) {
+        const make = VENDOR[p.slice('/vendor/'.length)];
+        if (!make) throw new HttpError(404, 'Not found');
+        return send(res, 200, await fsp.readFile(make()), { 'Content-Type': TYPES['.js'], 'Cache-Control': 'max-age=3600' });
+      }
+      if (p.startsWith('/app/')) {
+        const rel = path.normalize(p.slice('/app/'.length));
+        if (rel.startsWith('..') || path.isAbsolute(rel)) throw new HttpError(404, 'Not found');
+        const file = path.join(WEB_DIR, rel);
+        let body;
+        try {
+          body = await fsp.readFile(file);
+        } catch {
+          throw new HttpError(404, 'Not found');
+        }
+        return send(res, 200, body, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+      }
+      if (p.startsWith('/api/')) {
+        if (!tokenOk(req.headers['x-contextmap-token'], token)) throw new HttpError(401, 'Missing or wrong access token');
+        if (req.method !== 'GET' && !String(req.headers['content-type'] ?? '').startsWith('application/json')) {
+          throw new HttpError(415, 'Expected application/json');
+        }
+        for (const route of routes) {
+          if (route.method !== req.method) continue;
+          const m = p.match(route.pattern);
+          if (!m) continue;
+          const body = req.method === 'GET' ? {} : await readBody(req);
+          const result = await route.handler({ params: m.groups ?? {}, query: url.searchParams, body, req });
+          return send(res, 200, result ?? { ok: true });
+        }
+        throw new HttpError(404, 'Unknown API route');
+      }
+      throw new HttpError(404, 'Not found');
+    } catch (e) {
+      const status = e.status ?? 500;
+      if (status === 500 && !options.quiet) console.error(e);
+      send(res, status, { error: e.message, ...(e.extra ?? {}) });
+    }
+  });
+
+  return {
+    server,
+    token,
+    state,
+    listen(wantPort = 0) {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(wantPort, '127.0.0.1', () => {
+          port = server.address().port;
+          resolve({ port, url: `http://127.0.0.1:${port}/?token=${token}` });
+        });
+      });
+    },
+    close() {
+      return new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+function baseRoutes(state) {
+  return [
+    {
+      method: 'GET',
+      pattern: /^\/api\/meta$/,
+      handler: async () => {
+        const model = await state.get();
+        return { root: model.root, rootDisplay: model.rootDisplay, home: model.home, scopes: SCOPES, docs: DOCS_CHECKED, repoCount: model.repos.length };
+      },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/overview$/,
+      handler: async ({ query }) => buildOverview(await state.get(query.get('refresh') === '1')),
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/repos\/(?<id>[a-f0-9]+)$/,
+      handler: async ({ params }) => {
+        const { model, repo } = await state.repo(params.id);
+        const view = resolveRepo(model, repo);
+        return {
+          repo: { id: repo.id, name: repo.name, path: repo.path, display: repo.display, isGit: repo.isGit, subfoldersTruncated: repo.subfolders.truncated },
+          ...view,
+        };
+      },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/global$/,
+      handler: async () => {
+        const model = await state.get();
+        return { repo: null, homeLocalSettings: model.global.homeLocalSettings ? { path: model.global.homeLocalSettings.path, display: model.global.homeLocalSettings.display } : null, ...resolveRepo(model, null) };
+      },
+    },
+  ];
+}

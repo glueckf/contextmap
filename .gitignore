@@ -1,0 +1,6 @@
+# Only the root node_modules. The test fixtures contain a node_modules
+# folder on purpose, to check that discovery skips it.
+/node_modules/
+SPEC.md
+.DS_Store
+*.contextmap-tmp-*
