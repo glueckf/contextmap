@@ -4,3 +4,6 @@
 SPEC.md
 .DS_Store
 *.contextmap-tmp-*
+
+# Worktrees made by Claude Code sessions
+/.claude/worktrees/

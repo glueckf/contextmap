@@ -29,6 +29,12 @@
     "graph"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/glueckf/contextmap.git"
+  },
+  "homepage": "https://github.com/glueckf/contextmap#readme",
+  "bugs": "https://github.com/glueckf/contextmap/issues",
   "dependencies": {
     "@dagrejs/dagre": "^1.1.8",
     "diff": "^9.0.0",
