@@ -161,6 +161,9 @@ h3 {
 
 /* ---------- layout ---------- */
 
+#app {
+  height: 100%;
+}
 .app {
   display: flex;
   flex-direction: column;
