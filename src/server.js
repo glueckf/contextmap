@@ -12,6 +12,10 @@ import { discover } from './discovery.js';
 import { buildOverview } from './overview.js';
 import { resolveRepo } from './resolve.js';
 import { SCOPES, DOCS_CHECKED } from './claude-code.js';
+import { HttpError } from './errors.js';
+import { assertRead } from './guard.js';
+import { openInEditor } from './open-editor.js';
+import { readText, displayPath } from './fsx.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.join(here, '..', 'web');
@@ -35,13 +39,7 @@ const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 };
 
-export class HttpError extends Error {
-  constructor(status, message, extra) {
-    super(message);
-    this.status = status;
-    this.extra = extra;
-  }
-}
+export { HttpError };
 
 /**
  * Holds the current model. We rescan when asked, after every write, and when
@@ -220,6 +218,27 @@ function baseRoutes(state) {
           repo: { id: repo.id, name: repo.name, path: repo.path, display: repo.display, isGit: repo.isGit, subfoldersTruncated: repo.subfolders.truncated },
           ...view,
         };
+      },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/file$/,
+      handler: async ({ query }) => {
+        const model = await state.get();
+        const file = query.get('path');
+        assertRead(model, file);
+        const content = await readText(file);
+        const info = model.files[path.resolve(file)] ?? {};
+        return { path: file, display: displayPath(file, model.home), exists: content !== null, content: content ?? '', scope: info.scope ?? null, kind: info.kind ?? null };
+      },
+    },
+    {
+      method: 'POST',
+      pattern: /^\/api\/open$/,
+      handler: async ({ body }) => {
+        const model = await state.get();
+        assertRead(model, body.path);
+        return openInEditor(body.path);
       },
     },
     {

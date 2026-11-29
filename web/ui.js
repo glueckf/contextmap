@@ -1,6 +1,18 @@
 // Small shared UI pieces.
 
 import { html, useState, useEffect } from '/vendor/preact-htm.js';
+import { api } from './api.js';
+
+/** Ask the server to open a file in the user's own editor. */
+export async function openFile(path) {
+  try {
+    const r = await api.post('/api/open', { path });
+    if (r.ok) toast(`Opened in ${r.editor}`);
+    else toast(`Couldn't open an editor (${r.error}). Set CONTEXTMAP_EDITOR to choose one.`, { error: true });
+  } catch (e) {
+    toast(e.message, { error: true });
+  }
+}
 
 export const SCOPE_INFO = {
   managed: { label: 'Managed', tip: 'Set by your organisation for everyone. Always wins. Read-only.' },

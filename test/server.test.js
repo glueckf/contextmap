@@ -40,6 +40,17 @@ test('server: loopback only, token required, host checked', async () => {
     assert.equal(ok.status, 200);
     assert.equal(JSON.parse(ok.body).repos.length, 5);
 
+    // File reads are limited to ~/.claude, the repos, and files discovery found.
+    const auth = { ...host, 'X-Contextmap-Token': app.token };
+    const enc = encodeURIComponent;
+    const inside = await request(port, `/api/file?path=${enc(`${fx.home}/.claude/settings.json`)}`, auth);
+    assert.equal(inside.status, 200);
+    assert.match(JSON.parse(inside.body).content, /attribution/);
+    assert.equal((await request(port, `/api/file?path=${enc(`${fx.root}/CLAUDE.md`)}`, auth)).status, 200, 'parent CLAUDE.md was discovered, so it may be read');
+    assert.equal((await request(port, `/api/file?path=${enc('/etc/passwd')}`, auth)).status, 403);
+    assert.equal((await request(port, `/api/file?path=${enc(`${fx.home}/.claude/../../../etc/passwd`)}`, auth)).status, 403);
+    assert.equal((await request(port, `/api/file?path=relative.md`, auth)).status, 403);
+
     assert.equal((await request(port, '/app/../package.json', host)).status, 404);
     assert.equal((await request(port, '/app/..%2Fpackage.json', host)).status, 404);
     assert.equal((await request(port, '/vendor/../../package.json', host)).status, 404);
