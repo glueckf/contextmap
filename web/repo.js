@@ -7,6 +7,7 @@ import { api } from './api.js';
 import { useAsync, ErrorBox, Scope, Tokens, Status, Value, fmtTokens, useConfigChanged, SCOPE_INFO, openFile } from './ui.js';
 import { FileDrawer } from './file-drawer.js';
 import { groupActions, rowActions } from './actions.js';
+import { RepoWarnings } from './warnings.js';
 
 const BUCKETS = [
   { key: 'always', title: 'Always in context', explain: 'What Claude has from the first message of every session here. This costs context tokens.' },
@@ -202,6 +203,7 @@ export function RepoPage({ id }) {
         There is also <button class="link mono" onClick=${() => setViewing(data.homeLocalSettings.path)}>${data.homeLocalSettings.display}</button>.
         Claude Code treats it as the personal settings of your home folder, so it only applies when you start Claude in ~ itself, not in your repos.
       </div>`}
+      <${RepoWarnings} repoId=${isGlobal ? null : data.repo.id} onView=${setViewing} />
       <${Summary} data=${data} isGlobal=${isGlobal} />
       <div class="filters" role="group" aria-label="Filter by scope">
         ${SCOPE_FILTERS.filter((s) => s === 'all' || present.has(s)).map(

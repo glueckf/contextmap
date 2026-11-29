@@ -166,7 +166,7 @@ function permissionItems(layers) {
       if (blocker) {
         item.status = 'overridden';
         item.statusNote = `Blocked by the deny rule "${blocker.rule}" (${SCOPES[blocker.scope].label}). Deny rules win over allow rules from any scope.`;
-        item.beatenBy = { rule: blocker.rule, scope: blocker.scope, path: blocker.path, display: blocker.display };
+        item.beatenBy = { rule: blocker.rule, list: 'deny', scope: blocker.scope, path: blocker.path, display: blocker.display };
       }
     }
     if (item.list === 'allow' && !item.status) {
@@ -174,7 +174,7 @@ function permissionItems(layers) {
       if (asker) {
         item.status = 'overridden';
         item.statusNote = `Also listed under "ask" (${SCOPES[asker.scope].label}). Ask is checked before allow, so Claude will still ask.`;
-        item.beatenBy = { rule: asker.rule, scope: asker.scope, path: asker.path, display: asker.display };
+        item.beatenBy = { rule: asker.rule, list: 'ask', scope: asker.scope, path: asker.path, display: asker.display };
       }
     }
     if (!item.status) item.status = 'active';

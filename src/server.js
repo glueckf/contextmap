@@ -15,6 +15,7 @@ import { SCOPES, DOCS_CHECKED } from './claude-code.js';
 import { HttpError } from './errors.js';
 import { assertRead, canWrite } from './guard.js';
 import { targetPath } from './edit/plan.js';
+import { computeWarnings } from './warnings/index.js';
 import { openInEditor } from './open-editor.js';
 import { readText, displayPath } from './fsx.js';
 
@@ -243,6 +244,16 @@ function baseRoutes(state) {
         const model = await state.get();
         const file = targetPath(model, { kind: query.get('kind'), scope: query.get('scope'), repoId: query.get('repoId') });
         return { path: file, display: displayPath(file, model.home) };
+      },
+    },
+    {
+      method: 'GET',
+      pattern: /^\/api\/warnings$/,
+      handler: async () => {
+        const warnings = computeWarnings(await state.get());
+        const counts = { total: warnings.length, high: 0, medium: 0, info: 0 };
+        for (const w of warnings) counts[w.severity] += 1;
+        return { warnings, counts };
       },
     },
     {
