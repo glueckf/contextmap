@@ -17,6 +17,7 @@ import {
   projectMcpApproval,
 } from './claude-code.js';
 import { estimateTokens } from './tokens.js';
+import { displayPath } from './fsx.js';
 
 // ---------------------------------------------------------------------------
 // Settings merging
@@ -232,7 +233,7 @@ function applyPrecedence(items, order, what) {
     const [winner, ...losers] = group;
     for (const l of losers) {
       l.status = 'shadowed';
-      l.statusNote = `A ${what} with the same name in ${SCOPES[winner.scope].label.toLowerCase()} (${winner.display}) wins.`;
+      l.statusNote = `${/^[aeiouAEIOU]|^MCP/.test(what) ? 'An' : 'A'} ${what} with the same name in ${SCOPES[winner.scope].label.toLowerCase()} (${winner.display}) wins.`;
       l.beatenBy = { scope: winner.scope, path: winner.path, display: winner.display };
     }
     winner.shadows = losers.map((l) => ({ scope: l.scope, path: l.path, display: l.display }));
@@ -315,6 +316,44 @@ export function activePlugins(model, repo, effective) {
 }
 
 /**
+ * Every instruction file that applies to a Claude started in `repo`, in the
+ * order Claude Code loads them: managed, global CLAUDE.md and rules, parent
+ * folders (outermost first), the repo's CLAUDE.md and rules, then
+ * CLAUDE.local.md. Path-specific rules and subfolder CLAUDE.md files come
+ * last, because they only load later in a session.
+ * Not in the docs: the order was read from the Claude Code 2.1.332 binary,
+ * which loads the user files, then walks folders from the outermost one
+ * down to the working folder.
+ *
+ * Returns [{ mem, status, note }] where status is active, disabled
+ * (claudeMdExcludes), conditional or on-demand. `mem` is the raw discovery
+ * object, including the text of the file and its imports.
+ */
+export function instructionFiles(model, repo, effective = null) {
+  if (!effective) effective = mergeSettings(settingsLayers(model, repo)).effective;
+  const excludes = Array.isArray(effective.claudeMdExcludes) ? effective.claudeMdExcludes : [];
+  const startup = [
+    ...(model.managed?.claudeMd ?? []),
+    ...model.global.claudeMd,
+    ...model.global.rules,
+    ...(repo?.parents ?? []),
+    ...(repo?.project.claudeMd ?? []),
+    ...(repo?.project.rules ?? []),
+    ...(repo?.local.claudeMd ?? []),
+  ];
+  const now = [];
+  const later = [];
+  for (const mem of startup) {
+    const ex = mem.scope !== 'managed' ? excludedBy(mem.path, excludes) : null;
+    if (ex) now.push({ mem, status: 'disabled', note: `Skipped because of claudeMdExcludes "${ex}".` });
+    else if (mem.conditionalPaths) later.push({ mem, status: 'conditional', note: `Loaded when Claude works with files matching ${mem.conditionalPaths.join(', ')}.` });
+    else now.push({ mem, status: 'active', note: null });
+  }
+  for (const mem of repo?.subfolders.memories ?? []) later.push({ mem, status: 'on-demand', note: `Loaded when Claude works in ${mem.subfolder}/.` });
+  return [...now, ...later];
+}
+
+/**
  * Everything that applies to a Claude started in `repo`.
  * Pass repo = null for the global layer on its own.
  *
@@ -327,29 +366,10 @@ export function resolveRepo(model, repo) {
   const livePlugins = plugins.filter((p) => p.enabled && p.components);
 
   // --- Instructions -------------------------------------------------------
-  const excludes = Array.isArray(effective.claudeMdExcludes) ? effective.claudeMdExcludes : [];
-  const startupMemories = [
-    ...(model.managed?.claudeMd ?? []),
-    ...(repo?.parents ?? []),
-    ...model.global.claudeMd,
-    ...model.global.rules,
-    ...(repo?.project.claudeMd ?? []),
-    ...(repo?.project.rules ?? []),
-    ...(repo?.local.claudeMd ?? []),
-  ];
-  const instructions = [];
-  const conditional = [];
-  for (const mem of startupMemories) {
-    const ex = mem.scope !== 'managed' ? excludedBy(mem.path, excludes) : null;
-    if (ex) {
-      instructions.push({ ...memoryItem(mem, 'disabled', `Skipped because of claudeMdExcludes "${ex}".`), tokens: 0 });
-    } else if (mem.conditionalPaths) {
-      conditional.push(memoryItem(mem, 'conditional', `Loaded when Claude works with files matching ${mem.conditionalPaths.join(', ')}.`));
-    } else {
-      instructions.push(memoryItem(mem, 'active'));
-    }
-  }
-  const subfolderMemories = (repo?.subfolders.memories ?? []).map((m) => memoryItem(m, 'on-demand', `Loaded when Claude works in ${m.subfolder}/.`));
+  const files = instructionFiles(model, repo, effective);
+  const instructions = files.filter((f) => f.status === 'active' || f.status === 'disabled').map((f) => ({ ...memoryItem(f.mem, f.status, f.note), ...(f.status === 'disabled' ? { tokens: 0 } : {}) }));
+  const conditional = files.filter((f) => f.status === 'conditional').map((f) => memoryItem(f.mem, f.status, f.note));
+  const subfolderMemories = files.filter((f) => f.status === 'on-demand').map((f) => memoryItem(f.mem, f.status, f.note));
 
   // --- Skills, commands, agents ------------------------------------------
   const skills = [
@@ -431,10 +451,11 @@ export function resolveRepo(model, repo) {
   const hooksOff = effective.disableAllHooks === true;
   const hooks = [
     ...layers.flatMap((l) => hookEntries(l.data.hooks, l.scope, l.path, l.display)),
-    ...livePlugins.flatMap((p) => (p.components.hooks ? hookEntries(p.components.hooks.hooks, 'plugin', p.components.hooks.path, p.components.hooks.path, { plugin: p.key }) : [])),
-  ].map((h, i) => ({
+    ...livePlugins.flatMap((p) => (p.components.hooks ? hookEntries(p.components.hooks.hooks, 'plugin', p.components.hooks.path, displayPath(p.components.hooks.path, model.home), { plugin: p.key }) : [])),
+  ].map((h, i, all) => ({
     ...h,
-    id: `hook:${h.path}:${i}`,
+    // Numbered within its file, so the same hook gets the same id in every repo.
+    id: `hook:${h.path}:${all.slice(0, i).filter((o) => o.path === h.path).length}`,
     status: hooksOff && h.scope !== 'managed' ? 'disabled' : 'active',
     statusNote: hooksOff && h.scope !== 'managed' ? 'All hooks are switched off by disableAllHooks.' : null,
   }));
@@ -448,13 +469,21 @@ export function resolveRepo(model, repo) {
     .filter((r) => !special(r.key))
     .map((r) => {
       const row = { ...r, kind: 'setting', id: `setting:${r.key}`, name: r.key, help: SETTING_HELP[r.key] ?? null };
-      const winner = r.values.find((v) => v.status === 'wins') ?? r.values[r.values.length - 1];
+      let winner = r.values.find((v) => v.status === 'wins') ?? r.values[r.values.length - 1];
+      if (r.key === 'permissions.defaultMode' && MODES_IGNORED_IN_PROJECT.has(r.effective) && (winner.scope === 'project' || winner.scope === 'local')) {
+        // Claude Code ignores this mode from repo files and uses the next
+        // value down. Mark it that way, so "wins" points at the real value.
+        const ignored = (v) => (v.scope === 'project' || v.scope === 'local') && MODES_IGNORED_IN_PROJECT.has(v.value);
+        const rank = (v) => SETTINGS_ORDER.indexOf(v.scope);
+        const fallback = [...r.values].filter((v) => !ignored(v)).sort((a, b) => rank(b) - rank(a))[0] ?? null;
+        row.values = r.values.map((v) => ({ ...v, status: ignored(v) ? 'ignored' : v === fallback ? 'wins' : 'overridden', sameAsWinner: fallback ? v !== fallback && v.value === fallback.value : false }));
+        row.statusNote = `"${r.effective}" is ignored when it comes from project or local settings. ${fallback ? `Claude Code uses "${fallback.value}" from ${SCOPES[fallback.scope].label.toLowerCase()} instead.` : 'Claude Code falls back to its default mode.'}`;
+        row.effective = fallback ? fallback.value : 'default';
+        if (fallback) winner = fallback;
+      }
       row.scope = winner.scope;
       row.path = winner.path;
       row.display = winner.display;
-      if (r.key === 'permissions.defaultMode' && MODES_IGNORED_IN_PROJECT.has(r.effective) && (winner.scope === 'project' || winner.scope === 'local')) {
-        row.statusNote = `"${r.effective}" is ignored when it comes from project or local settings. Claude Code falls back to the next value.`;
-      }
       row.status = 'active';
       return row;
     })
@@ -480,7 +509,7 @@ export function resolveRepo(model, repo) {
       display: winner?.display ?? null,
       values: row?.values ?? [],
       status: !p.enabled ? 'disabled' : p.components ? 'active' : 'missing',
-      statusNote: !p.enabled ? 'Switched off.' : p.components ? null : 'Enabled, but not installed for this repo, so it does nothing.',
+      statusNote: !p.enabled ? 'Switched off.' : p.components ? null : repo ? 'Enabled, but not installed for this repo, so it does nothing.' : 'Enabled, but not installed, so it does nothing.',
       counts: p.components ? { skills: p.components.skills.length, agents: p.components.agents.length, commands: p.components.commands.length, mcp: p.components.mcpServers.length, hooks: p.components.hooks ? 1 : 0 } : null,
       description: p.components?.description ?? null,
     };

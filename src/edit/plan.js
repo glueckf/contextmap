@@ -7,7 +7,7 @@ import fsp from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { structuredPatch } from 'diff';
-import { userPaths, projectPaths, WRITABLE_SCOPES, PERMISSION_LISTS } from '../claude-code.js';
+import { userPaths, projectPaths, WRITABLE_SCOPES, PERMISSION_LISTS, SECRET_NAME } from '../claude-code.js';
 import { sha, displayPath, exists, listDir } from '../fsx.js';
 import { buildFrontmatterFile, parseFrontmatter } from '../frontmatter.js';
 import { HttpError } from '../errors.js';
@@ -85,7 +85,36 @@ async function readSettingsForEdit(file) {
 function makeDiff(before, after, name) {
   if (before === null && after === null) return [];
   const p = structuredPatch(name, name, before ?? '', after ?? '', '', '', { context: 3 });
-  return p.hunks;
+  if (!name.endsWith('.json')) return p.hunks;
+  return p.hunks.map((h) => ({ ...h, lines: h.lines.map(maskSecretLine) }));
+}
+
+/**
+ * The diff is only for reading. What gets written is the planned content,
+ * so secret values can be hidden here: a JSON line like
+ * `"GITHUB_TOKEN": "ghp_..."` shows as `"GITHUB_TOKEN": "••••••"`.
+ */
+function maskSecretLine(line) {
+  return line.replace(/^([+\- ]\s*"([^"]+)"\s*:\s*)"(?:[^"\\]|\\.)*"/, (m, head, key) => (SECRET_NAME.test(key) ? `${head}"••••••"` : m));
+}
+
+/** Settings files get the settings checks. Other JSON (like .mcp.json) only has to parse. */
+function isSettingsFile(file) {
+  return /^(settings(\.local)?|managed-settings)\.json$/.test(path.basename(file)) || /[\\/]managed-settings\.d[\\/]/.test(file);
+}
+
+function validateJsonFile(file, content) {
+  if (isSettingsFile(file)) return validateSettings(content);
+  try {
+    const v = JSON.parse(content);
+    if (path.basename(file) === '.mcp.json') {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: '.mcp.json must be a JSON object.', warnings: [] };
+      if (v.mcpServers !== undefined && (typeof v.mcpServers !== 'object' || v.mcpServers === null || Array.isArray(v.mcpServers))) return { error: 'mcpServers must be an object of named servers.', warnings: [] };
+    }
+    return { error: null, warnings: [] };
+  } catch (e) {
+    return { error: `Invalid JSON: ${e.message}`, warnings: [] };
+  }
 }
 
 /** One file change. `after` null means delete. */
@@ -174,7 +203,7 @@ const ops = {
     const content = String(op.content ?? '');
     const notes = [];
     if (file.endsWith('.json')) {
-      const v = validateSettings(content);
+      const v = validateJsonFile(file, content);
       if (v.error) throw new HttpError(422, v.error);
       notes.push(...v.warnings);
     }

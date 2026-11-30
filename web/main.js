@@ -7,15 +7,8 @@ import { undoLast } from './editor.js';
 import { OverviewPage } from './overview.js';
 import { RepoPage } from './repo.js';
 import { WarningsPage, useWarningCount } from './warnings.js';
-
-function parseHash() {
-  const h = location.hash.replace(/^#\/?/, '');
-  const [page, id] = h.split('/');
-  if (page === 'repo' && id) return { page: 'repo', id };
-  if (page === 'global') return { page: 'global' };
-  if (page === 'warnings') return { page: 'warnings' };
-  return { page: 'overview' };
-}
+import { TYPE_TABS, useRoute, tabHref, currentFilter } from './route.js';
+import { TypePage } from './shell.js';
 
 function ThemeToggle() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'system');
@@ -53,24 +46,25 @@ function UndoButton() {
 }
 
 function App() {
-  const [route, setRoute] = useState(parseHash());
+  const route = useRoute();
   const [meta, setMeta] = useState(null);
   const warningCount = useWarningCount();
   useEffect(() => {
-    const on = () => setRoute(parseHash());
-    window.addEventListener('hashchange', on);
     api.get('/api/meta').then(setMeta).catch(() => {});
-    return () => window.removeEventListener('hashchange', on);
   }, []);
 
-  const tab = (href, label, active, extra) => html`<a href=${href} class=${active ? 'active' : ''}>${label}${extra}</a>`;
+  const tab = (href, label, active, extra) => html`<a href=${href} class=${active ? 'active' : ''} aria-current=${active ? 'page' : undefined}>${label}${extra}</a>`;
+  // Type tabs keep the repo and scope you picked last.
+  const isType = TYPE_TABS.some((t) => t.key === route.page);
+  const filter = isType || route.page === 'repo' ? route.filter : currentFilter();
 
   return html`<div class="app">
     <header class="topbar">
       <a class="brand" href="#/"><img src="/app/icon.svg" alt="" /> contextmap <small>for Claude Code</small></a>
       <nav class="nav">
         ${tab('#/', 'Overview', route.page === 'overview')}
-        ${tab('#/global', 'Global', route.page === 'global')}
+        ${TYPE_TABS.map((t) => tab(tabHref(t.key, filter), t.label, route.page === t.key))}
+        <span class="nav-sep" aria-hidden="true"></span>
         ${tab('#/warnings', 'Warnings', route.page === 'warnings', warningCount ? html`<span class="count">${warningCount}</span>` : null)}
       </nav>
       <div class="spacer"></div>
@@ -80,8 +74,8 @@ function App() {
     </header>
     <div class="main">
       ${route.page === 'overview' && html`<${OverviewPage} />`}
-      ${route.page === 'repo' && html`<${RepoPage} key=${route.id} id=${route.id} />`}
-      ${route.page === 'global' && html`<${RepoPage} key="global" id=${null} />`}
+      ${isType && html`<${TypePage} key=${route.page} page=${route.page} filter=${route.filter} />`}
+      ${route.page === 'repo' && html`<${RepoPage} key=${route.id ?? 'global'} id=${route.id} filter=${route.filter} />`}
       ${route.page === 'warnings' && html`<${WarningsPage} />`}
     </div>
     <${Toaster} />

@@ -38,6 +38,8 @@ function jsonButton(ctx, path) {
 
 export function rowActions(item, ctx) {
   if (!EDITABLE_SCOPES.has(item.scope) || item.readOnly || item.plugin) return null;
+  // In the all-repos view the item's own repo is the one that matters.
+  if (item.repo) ctx = { ...ctx, repo: item.repo };
   const small = (label, fn, cls = '') => html`<button class="small ghost ${cls}" onClick=${fn}>${label}</button>`;
   // Bodies in "loaded on demand" repeat the rows above. Edit buttons only on the first.
   const isBody = String(item.id).startsWith('body:');
@@ -61,12 +63,22 @@ export function rowActions(item, ctx) {
     case 'setting':
     case 'env':
       return html`<span class="row-gap" style="flex-wrap:nowrap">
-        ${small('Change', () => open(ctx, SettingDialog, { initialKey: item.kind === 'env' ? `env.${item.name}` : item.key, initialValue: item.effective }))}
+        ${small('Change', () =>
+          open(ctx, SettingDialog, {
+            initialKey: item.kind === 'env' ? `env.${item.name}` : item.key,
+            // Never put a secret into a plain text field.
+            initialValue: item.secret ? undefined : item.effective,
+            // Start at the file the winning value comes from.
+            initialScope: EDITABLE_SCOPES.has(item.scope) ? item.scope : null,
+            initialRepoId: item.repo?.id ?? ctx.repo?.id ?? null,
+          }),
+        )}
         ${jsonButton(ctx, item.path)}
       </span>`;
     case 'hook':
     case 'plugin':
-      return item.path?.endsWith('.json') ? jsonButton(ctx, item.path) : null;
+      // ~/.claude.json is never edited here, it holds account data.
+      return item.path?.endsWith('.json') && !item.path.endsWith('.claude.json') ? jsonButton(ctx, item.path) : null;
     default:
       return null;
   }

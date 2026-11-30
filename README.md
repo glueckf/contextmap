@@ -49,13 +49,13 @@ Two rules explain most surprises:
 
 **The overview** is a graph of the global layer and every repo. Big groups (like 15 skills) collapse into one node you can open. An orange edge means the repo overrides something global. "repeats" means it sets the same value again.
 
-**The repo view** shows everything a Claude started in that repo gets, in three groups:
+**The tabs** each show one kind of configuration: Instructions, Skills, Agents, Permissions, Settings, and Hooks & MCP. By default a tab lists the global layer once, then what each repo adds. A repo picker narrows it to one repo, and a scope filter narrows it to "Everywhere", "This repo, shared" or "Only me, this repo".
 
-- *Always in context*: CLAUDE.md files and their imports, and the descriptions of skills, commands and subagents. Each has a token estimate, and the page adds them up ("every session here starts with ≈ 4,200 tokens of configuration").
-- *Loaded on demand*: full skill bodies, subagents, CLAUDE.md files in subfolders, and rules that only apply to some paths.
-- *Access and behaviour*: permissions, hooks, MCP servers, environment variables, plugins and other settings. These cost no context but decide what Claude may do.
+*Instructions* shows every CLAUDE.md rendered as Markdown. Imports are expanded where they are imported, labelled with their file, and every file and import has a token estimate. If a file imports the same thing twice, the second import is flagged right there. Pick a repo and switch to *What Claude reads* to see every instruction file Claude loads in that repo, in load order, as one document.
 
-When a setting is set in more than one place, you see every value and which one wins.
+*Skills* and *Agents* show one line per item, grouped into your own, those from plugins, and those synced from claude.ai. Click one to read it and edit it.
+
+**The repo page** shows the same sections for one repo, with an estimate of what every session there starts with ("≈ 4,200 tokens of configuration"). When a setting is set in more than one place, you see every value and which one wins.
 
 ![A setting set globally and in the repo, with the winning value marked](docs/screenshots/who-wins.png)
 

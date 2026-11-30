@@ -1,0 +1,231 @@
+/* Styles for web/sections/skills.js: one line per skill, command or subagent. */
+
+.sk-total {
+  font-size: 12px;
+  margin: -4px 0 12px;
+}
+
+.sk-group {
+  margin-bottom: 16px;
+}
+.sk-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.sk-group-title {
+  font-weight: 600;
+}
+.sk-group-head .n {
+  color: var(--muted);
+}
+.sk-group-explain {
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* The lines share one grid, so scope and token columns line up. The
+   columns have fixed widths, so they also line up across the groups. No
+   overflow: hidden here, or the tooltips of the last line get cut off. */
+.sk-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px 70px 92px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.sk-box > .empty-group {
+  grid-column: 1 / -1;
+  border-top: none;
+}
+
+.sk-line {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 14px;
+  position: relative;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+}
+.sk-line:first-child {
+  border-top: none;
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+.sk-line:last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+.sk-line:hover {
+  background: var(--panel-2);
+}
+
+/* The focusable button lies over the whole line. Clicks pass through to
+   the line, so chips and links inside keep working. */
+.sk-hit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sk-hit:focus {
+  outline: none;
+}
+.sk-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The description takes what is left and shrinks to nothing first. Only
+   if the name and chips alone don't fit do the chips wrap. */
+.sk-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.sk-main > * {
+  flex-shrink: 0;
+}
+.sk-name {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.sk-line.inactive .sk-name {
+  color: var(--muted);
+}
+.sk-desc {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+  font-size: 12px;
+}
+.sk-desc.sk-warn {
+  color: var(--bad);
+}
+.sk-main > .sk-desc {
+  flex-shrink: 1;
+}
+
+.sk-flag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.sk-vs {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+button.link.sk-vs {
+  color: var(--muted);
+}
+button.link.sk-vs:hover {
+  color: var(--accent);
+}
+.sk-wins {
+  color: var(--ok);
+}
+.sk-vs-path {
+  font-size: 11px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-scope {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  min-width: 0;
+}
+.sk-tok {
+  text-align: right;
+  white-space: nowrap;
+}
+.sk-used {
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Tooltips on the right edge open to the left, so they stay on screen. */
+.sk-tok[data-tip]:hover::after,
+.sk-used[data-tip]:hover::after {
+  left: auto;
+  right: 0;
+}
+
+/* Phone width: the name and its chips on top, scope and tokens below.
+   Plain descriptions go, but the reason an agent is invalid and the group
+   explanations stay, wrapped onto their own line. */
+@media (max-width: 760px) {
+  .sk-desc,
+  .sk-used {
+    display: none;
+  }
+  .sk-desc.sk-warn {
+    display: block;
+    flex: 1 1 100%;
+    order: 10;
+    white-space: normal;
+  }
+  .sk-group-head {
+    flex-wrap: wrap;
+  }
+  .sk-group-explain {
+    flex: 1 1 100%;
+    white-space: normal;
+  }
+  .sk-vs-path {
+    max-width: 160px;
+  }
+  .sk-box {
+    display: block;
+  }
+  .sk-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 8px 12px;
+  }
+  .sk-main {
+    flex: 1 1 100%;
+  }
+  .sk-scope {
+    min-width: 0;
+  }
+  .sk-tok {
+    margin-left: auto;
+    min-width: 0;
+  }
+}

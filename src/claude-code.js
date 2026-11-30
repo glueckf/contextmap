@@ -170,19 +170,100 @@ export const MAX_IMPORT_DEPTH = 4;
  * blocks are ignored, as Claude Code does.
  */
 export function findImports(text) {
-  const withoutCode = (text ?? '')
-    .replace(/```[\s\S]*?```/g, '')
-    .replace(/~~~[\s\S]*?~~~/g, '')
-    .replace(/`[^`\n]*`/g, '');
+  return findImportSpans(text).map((s) => s.ref);
+}
+
+/**
+ * Like findImports, but also says where each import is: `index` is the
+ * offset of the `@` and `line` is its 0-based line. Code is blanked out
+ * instead of removed, so the offsets match the original text.
+ */
+export function findImportSpans(text) {
+  const masked = maskCode(String(text ?? ''));
   const out = [];
-  const re = /(?:^|\s)@((?:~[\\/]|\.{1,2}[\\/]|[\\/])?[^\s`'"()<>]+)/g;
+  const re = /(^|\s)@((?:~[\\/]|\.{1,2}[\\/]|[\\/])?[^\s`'"()<>]+)/g;
   let m;
-  while ((m = re.exec(withoutCode))) {
-    const ref = m[1].replace(/[.,;:!?]+$/, '');
+  while ((m = re.exec(masked))) {
+    const ref = m[2].replace(/[.,;:!?]+$/, '');
     if (ref.includes('@')) continue; // an email address, not an import
-    out.push(ref);
+    const index = m.index + m[1].length;
+    out.push({ ref, index, line: masked.slice(0, index).split('\n').length - 1 });
   }
   return out;
+}
+
+/**
+ * Blank out Markdown code with spaces, keeping newlines, so offsets stay
+ * the same. Follows CommonMark for the cases that matter here: a fence of
+ * three or more backticks or tildes closes only with a fence of the same
+ * character that is at least as long, an unclosed fence runs to the end,
+ * and a code span closes with a backtick run of the same length.
+ * Not in the docs: whether Claude Code also skips four-space indented code
+ * blocks. contextmap treats them as text.
+ */
+export function maskCode(text) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const lines = text.split('\n');
+  let fence = null;
+  const out = lines.map((line) => {
+    const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (fence) {
+      if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.slice(m[0].length).trim()) fence = null;
+      return blank(line);
+    }
+    if (m && !(m[1][0] === '`' && line.slice(m[0].length).includes('`'))) {
+      fence = m[1];
+      return blank(line);
+    }
+    return line;
+  });
+  return maskCodeSpans(out.join('\n'), blank);
+}
+
+/**
+ * Code spans in one linear pass. A run of N backticks opens a span that the
+ * next run of exactly N backticks closes. A span can't cross a blank line.
+ * A regex with backreferences did the same, but took minutes on a long run
+ * of backticks.
+ */
+function maskCodeSpans(text, blank) {
+  const runs = [];
+  for (const m of text.matchAll(/`+/g)) runs.push({ at: m.index, len: m[0].length });
+  // For each run, the index of the next run with the same length.
+  const next = new Array(runs.length).fill(-1);
+  const lastOfLen = new Map();
+  for (let i = runs.length - 1; i >= 0; i--) {
+    next[i] = lastOfLen.get(runs[i].len) ?? -1;
+    lastOfLen.set(runs[i].len, i);
+  }
+  // Blank lines, so "does this span cross one" is a lookup, not a scan.
+  const breaks = [...text.matchAll(/\n[ \t]*\n/g)].map((m) => m.index);
+  const crossesBreak = (from, to) => {
+    let lo = 0;
+    let hi = breaks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (breaks[mid] < from) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < breaks.length && breaks[lo] < to;
+  };
+  let out = '';
+  let pos = 0;
+  let i = 0;
+  while (i < runs.length) {
+    const open = runs[i];
+    const j = next[i];
+    const end = j === -1 ? -1 : runs[j].at + runs[j].len;
+    if (j === -1 || crossesBreak(open.at, end)) {
+      i += 1;
+      continue;
+    }
+    out += text.slice(pos, open.at) + blank(text.slice(open.at, end));
+    pos = end;
+    i = j + 1;
+  }
+  return out + text.slice(pos);
 }
 
 export function resolveImport(ref, fromFile, home) {

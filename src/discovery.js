@@ -134,6 +134,10 @@ export async function findRepos(root, { depth = 4, all = false, home, claudeJson
 /** Remember every file we looked at, so the server knows what may be opened or edited. */
 function registerFile(ctx, filePath, info) {
   const prev = ctx.files.get(filePath);
+  // Being imported from a CLAUDE.md doesn't change what a file is. Without
+  // this, importing ~/.claude.json from a repo would relabel it as a repo
+  // file. Repos are read in parallel, so this holds in either order.
+  if (prev && info.kind === 'memory-import' && prev.kind !== 'memory-import') return;
   ctx.files.set(filePath, {
     path: filePath,
     display: displayPath(filePath, ctx.home),
@@ -164,16 +168,16 @@ async function readMemory(ctx, filePath, scope, extra = {}) {
       if (body === null && !duplicate) {
         // Not a file: probably an @mention, not an import. Only report it
         // if it looks like a path, so "@Sergi" doesn't show up as broken.
-        if (/[\\/.]/.test(ref)) imports.push({ ref, path: target, from: file, level, exists: false, tokens: 0 });
+        if (/[\\/.]/.test(ref)) imports.push({ ref, path: target, display: displayPath(target, ctx.home), from: file, level, exists: false, tokens: 0 });
         continue;
       }
       if (duplicate) {
-        imports.push({ ref, path: target, from: file, level, exists: true, duplicate: true, tokens: 0 });
+        imports.push({ ref, path: target, display: displayPath(target, ctx.home), from: file, level, exists: true, duplicate: true, tokens: 0 });
         continue;
       }
       seen.add(target);
       registerFile(ctx, target, { scope, kind: 'memory-import', exists: true, hash: sha(body), editable: isInside(target, path.join(ctx.home, '.claude')) });
-      imports.push({ ref, path: target, from: file, level, exists: true, duplicate: false, tokens: estimateTokens(body), text: body });
+      imports.push({ ref, path: target, display: displayPath(target, ctx.home), from: file, level, exists: true, duplicate: false, tokens: estimateTokens(body), text: body });
       if (depthLeft > 1) await follow(target, body, depthLeft - 1, level + 1);
     }
   }
@@ -320,6 +324,13 @@ async function readCommands(ctx, dir, scope, extra = {}) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A frontmatter value as plain text, or null. Lists are joined with commas. */
+function asText(v) {
+  if (v === undefined || v === null) return null;
+  if (Array.isArray(v)) return v.map(String).join(', ');
+  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+}
+
 /** Subagents: <dir>/*.md with name and description frontmatter. Files missing either are skipped by Claude Code. */
 async function readAgents(ctx, dir, scope, extra = {}) {
   const out = [];
@@ -341,8 +352,9 @@ async function readAgents(ctx, dir, scope, extra = {}) {
           description,
           path: p,
           display: displayPath(p, ctx.home),
-          model: fm.data.model ?? null,
-          tools: fm.data.tools ?? null,
+          // Frontmatter can hold lists or maps. The page shows these as text.
+          model: asText(fm.data.model),
+          tools: asText(fm.data.tools),
           invalid: !name || !description ? 'Missing name or description in the frontmatter, so Claude Code skips this agent.' : null,
           frontmatterError: fm.error,
           bodyTokens: estimateTokens(fm.body),

@@ -21,7 +21,7 @@ export async function undoLast() {
   }
 }
 
-function DiffView({ changes }) {
+export function DiffView({ changes }) {
   return html`<div style="display:flex;flex-direction:column;gap:10px">
     ${changes.map(
       (c) => html`<div class="diff">
@@ -136,7 +136,7 @@ const FILES = {
 const CHOICES = {
   user: { title: 'Everywhere', explain: 'You, in every repo on this machine. Not committed.' },
   project: { title: 'This repo, shared', explain: 'Everyone who works on this repo. Committed to git.' },
-  local: { title: 'This repo, only me', explain: 'Only you, only in this repo. Not committed.' },
+  local: { title: 'Only me, this repo', explain: 'Only you, only in this repo. Not committed.' },
 };
 
 let reposCache = null;
@@ -223,7 +223,7 @@ export function JsonEditorDialog({ path, display, initial, onClose }) {
     parseError = e.message;
   }
   return html`<${EditDialog}
-    title="Edit settings JSON"
+    title=${path.endsWith('.mcp.json') ? 'Edit MCP servers JSON' : 'Edit settings JSON'}
     subtitle=${display ?? path}
     wide=${true}
     onClose=${onClose}
@@ -250,7 +250,7 @@ export async function openEditor(ctx, path) {
 }
 
 /** Choose a scope, then edit (or create) the CLAUDE.md there. */
-export function InstructionsDialog({ ctx, onClose }) {
+export function InstructionsDialog({ ctx, onClose, open = openEditor }) {
   const [where, setWhere] = useState({ scope: null, repoId: null });
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -259,7 +259,7 @@ export function InstructionsDialog({ ctx, onClose }) {
       const q = new URLSearchParams({ kind: 'claudeMd', scope: where.scope, ...(where.repoId ? { repoId: where.repoId } : {}) });
       const t = await api.get(`/api/target?${q}`);
       onClose();
-      openEditor(ctx, t.path);
+      open(ctx, t.path);
     } catch (e) {
       toast(e.message, { error: true });
       setBusy(false);

@@ -13,7 +13,8 @@ import { buildOverview } from './overview.js';
 import { resolveRepo } from './resolve.js';
 import { SCOPES, DOCS_CHECKED } from './claude-code.js';
 import { HttpError } from './errors.js';
-import { assertRead, canWrite } from './guard.js';
+import { assertRead, readOnlyReason } from './guard.js';
+import { sectionsFor, sectionsAll, instructionDocs } from './sections.js';
 import { targetPath } from './edit/plan.js';
 import { computeWarnings } from './warnings/index.js';
 import { openInEditor } from './open-editor.js';
@@ -195,6 +196,16 @@ export function createServer(options = {}) {
   };
 }
 
+/** ?repo=all, ?repo=global (or missing) or ?repo=<id>. */
+async function viewTarget(state, query) {
+  const want = query.get('repo') ?? 'global';
+  if (want === 'all') return { model: await state.get(), target: 'all' };
+  if (want === 'global') return { model: await state.get(), target: null };
+  if (!/^[a-f0-9]+$/.test(want)) throw new HttpError(400, 'repo must be all, global or a repo id');
+  const { model, repo } = await state.repo(want);
+  return { model, target: repo };
+}
+
 function baseRoutes(state) {
   return [
     {
@@ -231,10 +242,14 @@ function baseRoutes(state) {
         assertRead(model, file);
         const content = await readText(file);
         const info = model.files[path.resolve(file)] ?? {};
-        const editable = canWrite(model, file);
-        let readOnlyReason = null;
-        if (!editable) readOnlyReason = info.readOnly ?? (info.scope === 'managed' ? 'Managed by your organisation.' : info.scope === 'parent' ? 'This file is in a folder above your repos. contextmap only writes inside ~/.claude and the repos.' : 'contextmap does not edit this file.');
-        return { path: file, display: displayPath(file, model.home), exists: content !== null, content: content ?? '', scope: info.scope ?? null, kind: info.kind ?? null, editable, readOnlyReason };
+        const reason = readOnlyReason(model, file);
+        const base = { path: file, display: displayPath(file, model.home), exists: content !== null, scope: info.scope ?? null, kind: info.kind ?? null, editable: reason === null, readOnlyReason: reason };
+        // ~/.claude.json holds account data and MCP credentials. The page
+        // shows its MCP servers with secrets blurred, never the raw file.
+        if (info.kind === 'claude-json' || path.basename(file) === '.claude.json') {
+          return { ...base, content: '', hidden: 'This file holds your account data and MCP credentials, so contextmap does not show it here. Its MCP servers are listed under Hooks & MCP, with secrets hidden. Use "Open in editor" if you need the file itself.' };
+        }
+        return { ...base, content: content ?? '' };
       },
     },
     {
@@ -268,6 +283,30 @@ function baseRoutes(state) {
         const model = await state.get();
         assertRead(model, body.path);
         return openInEditor(body.path);
+      },
+    },
+    {
+      // Configuration grouped by type. ?repo=<id>, ?repo=global or ?repo=all.
+      method: 'GET',
+      pattern: /^\/api\/sections$/,
+      handler: async ({ query }) => {
+        const { model, target } = await viewTarget(state, query);
+        if (target === 'all') return sectionsAll(model);
+        const out = sectionsFor(model, target);
+        if (target === null) {
+          const h = model.global.homeLocalSettings;
+          out.homeLocalSettings = h ? { path: h.path, display: h.display } : null;
+        }
+        return out;
+      },
+    },
+    {
+      // Instruction files with their imports expanded. Same ?repo= values.
+      method: 'GET',
+      pattern: /^\/api\/instructions$/,
+      handler: async ({ query }) => {
+        const { model, target } = await viewTarget(state, query);
+        return instructionDocs(model, target);
       },
     },
     {

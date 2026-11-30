@@ -199,3 +199,44 @@ test('atomic write leaves no temp files behind', async () => {
     fx.cleanup();
   }
 });
+
+test('plugin files and the backup folder are never written', async () => {
+  const { fx, journal } = setup('one-repo');
+  try {
+    const pluginFile = path.join(fx.home, '.claude', 'plugins', 'cache', 'market', 'kit', '1.0.0', 'hooks', 'hooks.json');
+    fs.mkdirSync(path.dirname(pluginFile), { recursive: true });
+    fs.writeFileSync(pluginFile, '{}\n');
+    await assert.rejects(() => save(fx, journal, { type: 'writeFile', path: pluginFile, content: '{"hooks":{}}\n' }), /may not write/);
+    const backup = path.join(fx.home, '.claude', 'contextmap', 'backups', 'x.md');
+    await assert.rejects(() => save(fx, journal, { type: 'writeFile', path: backup, content: 'x' }), /may not write/);
+    assert.equal(read(pluginFile), '{}\n');
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('secret values are hidden in the diff, but written as typed', async () => {
+  const { fx, journal } = setup('one-repo');
+  try {
+    const file = path.join(fx.home, '.claude', 'settings.json');
+    const { plan } = await save(fx, journal, { type: 'setSetting', scope: 'user', key: 'env.GITHUB_TOKEN', value: 'ghp_not_real_123' });
+    const lines = plan.changes[0].diff.flatMap((h) => h.lines).join('\n');
+    assert.doesNotMatch(lines, /ghp_not_real_123/);
+    assert.match(lines, /"GITHUB_TOKEN": "••••••"/);
+    assert.equal(JSON.parse(read(file)).env.GITHUB_TOKEN, 'ghp_not_real_123');
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('.mcp.json is checked as an MCP file, not as settings', async () => {
+  const { fx, journal } = setup('one-repo');
+  try {
+    const file = path.join(fx.root, 'app', '.mcp.json');
+    const { plan } = await save(fx, journal, { type: 'writeFile', path: file, content: '{"mcpServers":{"x":{"command":"x"}}}\n' });
+    assert.deepEqual(plan.notes.filter((n) => /not a setting/.test(n)), []);
+    await assert.rejects(() => save(fx, journal, { type: 'writeFile', path: file, content: '{"mcpServers":[]}\n' }), /mcpServers must be an object/);
+  } finally {
+    fx.cleanup();
+  }
+});

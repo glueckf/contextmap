@@ -46,8 +46,27 @@ export function canWrite(model, file) {
   if (path.basename(resolved) === '.claude.json') return false;
   // Never write into .git or into contextmap's own backup folder.
   if (resolved.split(path.sep).includes('.git')) return false;
+  if (isInside(resolved, path.join(model.home, '.claude', 'contextmap'))) return false;
+  // Installed plugins live here. A plugin update would overwrite any edit.
+  if (isPluginFile(model, resolved)) return false;
   const real = realish(resolved);
   return writeRoots(model).some((root) => isInside(real, realish(root)));
+}
+
+/** True for files inside ~/.claude/plugins, where installed plugins live. */
+export function isPluginFile(model, file) {
+  return isInside(path.resolve(file), path.join(model.home, '.claude', 'plugins'));
+}
+
+/** Why a file can't be edited here, in one sentence. Null if it can. */
+export function readOnlyReason(model, file) {
+  if (canWrite(model, file)) return null;
+  const info = model.files[path.resolve(file)] ?? {};
+  if (info.readOnly) return info.readOnly;
+  if (info.scope === 'managed') return 'Managed by your organisation.';
+  if (info.scope === 'parent') return 'This file is in a folder above your repos. contextmap only writes inside ~/.claude and the repos.';
+  if (info.scope === 'plugin' || isPluginFile(model, path.resolve(file))) return 'Comes from an installed plugin. Plugin updates would overwrite edits.';
+  return 'contextmap does not edit this file.';
 }
 
 export function assertRead(model, file) {

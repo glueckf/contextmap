@@ -54,7 +54,7 @@ const STATUS_LABEL = {
 
 export function Status({ status, note }) {
   if (!status || status === 'active') return null;
-  return html`<span class="status status-${status}" data-tip=${note ?? ''}>${STATUS_LABEL[status] ?? status}</span>`;
+  return html`<span class="status status-${status}" data-tip=${note ?? ''} tabindex=${note ? '0' : undefined}>${STATUS_LABEL[status] ?? status}</span>`;
 }
 
 /** A value from a settings file. Secrets are blurred until clicked. */
@@ -62,7 +62,7 @@ export function Value({ value, secret }) {
   const [shown, setShown] = useState(!secret);
   const text = typeof value === 'string' ? JSON.stringify(value) : JSON.stringify(value);
   if (!shown) {
-    return html`<code class="value-code secret" title="Hidden because it may be a secret. Click to reveal." onClick=${() => setShown(true)}>${'•'.repeat(Math.min(12, Math.max(6, text.length)))}</code>`;
+    return html`<button type="button" class="value-code secret" title="Hidden because it may be a secret. Click to reveal." aria-label="Hidden value, may be a secret. Reveal" onClick=${() => setShown(true)}>${'•'.repeat(Math.min(12, Math.max(6, text.length)))}</button>`;
   }
   return html`<code class="value-code">${text.length > 160 ? text.slice(0, 157) + '…' : text}</code>`;
 }

@@ -1225,3 +1225,278 @@ label.field {
     display: none;
   }
 }
+
+/* ---------- type tabs: filter bar, sections, in-place editor ---------- */
+
+.nav {
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.nav a {
+  white-space: nowrap;
+}
+.nav-sep {
+  width: 1px;
+  margin: 6px 4px;
+  background: var(--border);
+}
+@media (max-width: 1280px) {
+  .root-label,
+  .brand small {
+    display: none;
+  }
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+.repo-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.repo-picker select {
+  width: auto;
+  min-width: 200px;
+  max-width: 320px;
+}
+.scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scope-chips button.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.scope-chips button.on.chip-user { color: var(--scope-user); background: var(--scope-user-soft); border-color: var(--scope-user); }
+.scope-chips button.on.chip-project { color: var(--scope-project); background: var(--scope-project-soft); border-color: var(--scope-project); }
+.scope-chips button.on.chip-local { color: var(--scope-local); background: var(--scope-local-soft); border-color: var(--scope-local); }
+.scope-chips button.on.chip-managed { color: var(--scope-managed); background: var(--scope-managed-soft); border-color: var(--scope-managed); }
+.scope-chips button.on.chip-parent { color: var(--scope-parent); background: var(--scope-parent-soft); border-color: var(--scope-parent); }
+.scope-chips button.on.chip-plugin { color: var(--scope-plugin); background: var(--scope-plugin-soft); border-color: var(--scope-plugin); }
+.filter-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+
+.sticky-filters {
+  position: sticky;
+  top: -24px;
+  z-index: 5;
+  background: var(--bg);
+  padding: 10px 0 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.section-nav a {
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.section-nav a:hover {
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+.type-section {
+  margin-bottom: 34px;
+  scroll-margin-top: 110px;
+}
+.section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  margin-bottom: 10px;
+}
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.section-title h2,
+.section-title h3 {
+  margin: 0;
+}
+.section-title .n {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.section-explain {
+  grid-column: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.section-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  display: flex;
+  gap: 6px;
+}
+
+.repo-group {
+  margin-bottom: 14px;
+}
+.repo-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0 6px;
+  font-size: 12.5px;
+}
+.repo-group-head a {
+  font-weight: 600;
+  color: var(--text);
+}
+.repo-group-head .faint {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.beaten {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.beaten code {
+  font-size: 11.5px;
+}
+.beaten button.link {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.inline-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.ie-head,
+.ie-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.ie-head .mono {
+  font-size: 11.5px;
+}
+.inline-editor .editor-area {
+  min-height: 320px;
+}
+.inline-editor .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.editor-preview {
+  min-height: 320px;
+  overflow: auto;
+}
+.tabs.compact {
+  margin: 0;
+}
+.err {
+  color: var(--bad);
+  font-size: 12.5px;
+}
+
+/* ---------- shared fixes ---------- */
+
+/* A hidden secret is a button, so it can be revealed from the keyboard. */
+button.value-code {
+  display: inline;
+  border: none;
+  padding: 0 5px;
+  color: var(--text);
+  background: var(--panel-2);
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* Long file paths in links wrap instead of running past the row. */
+.row-src button.link,
+.beaten button.link,
+.values button.link,
+.repo-group-head a {
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* The top bar never wraps. The tabs scroll sideways when space runs out. */
+.topbar > * {
+  flex-shrink: 0;
+}
+.topbar > .nav {
+  flex-shrink: 1;
+  scrollbar-width: thin;
+}
+.brand,
+.root-label {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .topbar > .spacer {
+    display: none;
+  }
+}
+
+/* One look for "nothing here" in every section. */
+.empty-group.empty-box {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+/* The file panel header wraps on narrow windows, so Edit and Close stay reachable. */
+.drawer .dhead {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.drawer .dhead > div:first-child {
+  flex: 1 1 220px;
+}

@@ -1,0 +1,151 @@
+/* Styles for web/sections/settings.js */
+
+.settings-section .set-group {
+  margin-top: 18px;
+}
+.settings-section .set-group .section-head {
+  margin-bottom: 8px;
+}
+.settings-section .set-group h3 {
+  font-size: 14px;
+}
+.settings-section .set-box {
+  margin-bottom: 0;
+}
+.settings-section .repo-group .set-box {
+  margin-bottom: 0;
+}
+
+/* Settings files that apply in this view */
+.settings-section .set-files {
+  margin-bottom: 0;
+}
+.set-files-head {
+  padding: 7px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+}
+.set-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.set-files-head + .set-file {
+  border-top: none;
+}
+.set-file > .scope,
+.set-file > button,
+.set-file-ro {
+  flex-shrink: 0;
+}
+.set-file-ro {
+  font-size: 12px;
+}
+/* Long repo paths wrap so the Edit button stays on screen at phone width. */
+.set-file-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.set-file-name button.link.mono {
+  display: inline;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-width: 100%;
+}
+.set-file-error {
+  font-size: 12px;
+  color: var(--bad);
+}
+.set-file-error .faint {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+/* Repeats of the global value */
+.settings-section .set-repeats {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--warn-soft);
+  border-color: transparent;
+  color: var(--text);
+}
+.settings-section .set-repeats.none {
+  background: var(--panel-2);
+  border-color: var(--border);
+}
+.settings-section .set-repeats > span {
+  flex: 1;
+}
+
+/* "same as global" and "overrides global" */
+.set-rel {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.set-rel.same {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.set-rel.restores {
+  color: var(--muted);
+  background: var(--panel-2);
+  border-color: var(--border);
+}
+.set-rel.overrides {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.set-on {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--ok);
+  background: var(--panel-2);
+}
+/* The section head already says which scope wins. Lists still say they are combined. */
+.settings-section .row:not(.set-concat) .values .why {
+  display: none;
+}
+.set-counts {
+  font-size: 12px;
+  color: var(--muted);
+}
+.set-actions {
+  flex-wrap: nowrap;
+}
+.settings-section .row-name.mono[data-tip] {
+  text-decoration: underline dotted var(--faint);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+@media (max-width: 640px) {
+  .settings-section .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-actions {
+    flex-wrap: wrap;
+  }
+  .settings-section .set-repeats {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
